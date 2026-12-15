@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>Điểm danh đoàn viên</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6f7f9;--fg:#1c2430;--mut:#667085;--card:#fff;--bd:#dde1e8;--ac:#0b6bcb;--acf:#fff;--ok:#16794c;--bad:#c0362c;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14181f;--fg:#e8ebf0;--mut:#98a2b3;--card:#1d232d;--bd:#2f3744;--ac:#5aa5f5;--acf:#0b1220;--ok:#4cc38a;--bad:#f07b72;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#14181f;--fg:#e8ebf0;--mut:#98a2b3;--card:#1d232d;--bd:#2f3744;--ac:#5aa5f5;--acf:#0b1220;--ok:#4cc38a;--bad:#f07b72;color-scheme:dark}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:760px;margin:0 auto;padding:14px}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+h1{font-size:19px;margin:0}h2{font-size:16px;margin:0 0 8px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:12px}
+input,select,button{font:inherit;color:inherit}
+input,select{width:100%;padding:9px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg)}
+label{display:block;font-size:13px;color:var(--mut);margin:8px 0 3px}
+button{padding:9px 14px;border:1px solid var(--bd);border-radius:8px;background:var(--card);cursor:pointer}
+button.p{background:var(--ac);color:var(--acf);border-color:var(--ac);font-weight:600}
+button.s{padding:4px 9px;font-size:13px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1 1 120px}.row>button{flex:0 0 auto}
+.mut{color:var(--mut);font-size:13px}.ok{color:var(--ok)}.bad{color:var(--bad)}
+.ev{display:flex;justify-content:space-between;gap:8px;padding:9px 10px;border:1px solid var(--bd);border-radius:8px;margin-bottom:6px;cursor:pointer}
+.ev.on{border-color:var(--ac);box-shadow:0 0 0 1px var(--ac)}
+.tag{font-size:12px;padding:1px 8px;border-radius:99px;border:1px solid var(--bd)}
+#qrbox{background:#fff;padding:12px;border-radius:10px;display:inline-block}
+#qrbox img{display:block}
+.big{font-size:30px;letter-spacing:6px;font-weight:700;font-variant-numeric:tabular-nums}
+.tw{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:6px 8px;border-bottom:1px solid var(--bd);text-align:left;white-space:nowrap}
+#reader{max-width:320px;margin:8px auto}
+</style></head><body><main>
+<header><h1>Điểm danh đoàn viên</h1><button id="out" class="s" hidden>Đăng xuất</button></header>
+<div id="boot" class="card mut">Đang tải…</div>
+
+<section id="login" hidden>
+ <div class="card"><h2>Đoàn viên</h2><p class="mut">Hãy quét mã QR tại sự kiện bằng camera điện thoại để điểm danh.</p></div>
+ <div class="card"><h2>Đăng nhập quản trị</h2>
+  <label>Email</label><input id="l_mail" type="email" autocomplete="username">
+  <label>Mật khẩu</label><input id="l_pw" type="password" autocomplete="current-password">
+  <p><button id="l_go" class="p">Đăng nhập</button> <span id="l_msg" class="bad"></span></p></div>
+</section>
+
+<section id="member" hidden>
+ <div class="card"><h2 id="m_ev"></h2>
+  <label>Mã sinh viên (MSV)</label>
+  <div class="row"><input id="m_msv" inputmode="numeric" placeholder="VD: 2609002"><button id="m_go" class="p">Điểm danh</button></div>
+  <p id="m_msg" style="font-weight:600"></p></div>
+</section>
+
+<section id="admin" hidden>
+ <div class="card"><h2>Tạo sự kiện</h2>
+  <label>Tên sự kiện</label><input id="n_name" placeholder="VD: Sinh hoạt chi đoàn">
+  <label>Ngày</label><input id="n_date" type="date">
+  <p><button id="n_add" class="p">Tạo sự kiện</button> <span id="n_msg" class="mut"></span></p></div>
+ <div class="card"><h2>Sự kiện</h2><div id="evList" class="mut">Chưa có sự kiện nào.</div></div>
+ <div id="evHead"></div><div id="evTable"></div>
+</section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+// ===== CẤU HÌNH: dán 2 giá trị từ Supabase (Project Settings > API) =====
+const SUPABASE_URL="https://nwbrlslxdpdhisbdovfn.supabase.co";
+const SUPABASE_KEY="sb_publishable_gerhGNJLdPirQrPwxhRRMA_e8dqfgBI";
+// ======================================================================
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=t=>new Date(t).toLocaleTimeString("vi-VN",{hour:"2-digit",minute:"2-digit"});
+const P=new URLSearchParams(location.search);
+let sb,members=[],events=[],counts={},checks={},sel=null,qcode="",qleft=0,busy=false;
+const show=id=>{["login","member","admin"].forEach(x=>$("#"+x).hidden=x!==id);$("#boot").hidden=true};
+
+async function init(){
+  if(SUPABASE_URL.startsWith("DÁN")){$("#boot").textContent="Chưa cấu hình Supabase. Hãy mở file index.html và dán URL + khóa vào đầu phần script.";return}
+  sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+  if(P.get("e"))return memberView();
+  const{data:{session}}=await sb.auth.getSession();
+  session?adminView():show("login");
+}
+async function memberView(){
+  show("member");
+  const{data}=await sb.rpc("event_info",{ev:P.get("e")});
+  $("#m_ev").textContent=data?data.name:"Không tìm thấy sự kiện";
+  if(data&&!data.open)$("#m_msg").textContent="Sự kiện chưa mở điểm danh.";
+  try{$("#m_msv").value=localStorage.getItem("dd_msv")||""}catch(e){}
+}
+$("#m_go").onclick=async()=>{
+  const msv=$("#m_msv").value.trim(),m=$("#m_msg");
+  if(!msv){m.className="bad";m.textContent="Hãy nhập MSV.";return}
+  m.className="";m.textContent="Đang điểm danh…";
+  const{data,error}=await sb.rpc("check_in",{ev:P.get("e"),p_msv:msv,p_code:P.get("c")});
+  if(error){m.className="bad";m.textContent=error.message;return}
+  try{localStorage.setItem("dd_msv",msv)}catch(e){}
+  m.className="ok";m.textContent="Điểm danh thành công ✓ "+data.name;
+};
+$("#l_go").onclick=async()=>{
+  const{error}=await sb.auth.signInWithPassword({email:$("#l_mail").value.trim(),password:$("#l_pw").value});
+  if(error)$("#l_msg").textContent="Sai email hoặc mật khẩu.";else adminView();
+};
+$("#out").onclick=async()=>{await sb.auth.signOut();location.href=location.pathname};
+
+async function adminView(){
+  show("admin");$("#out").hidden=false;
+  const{data}=await sb.from("members").select("*").order("stt");members=data||[];
+  await loadEvents();
+  setInterval(()=>{loadChecks()},5000);setInterval(tick,1000);
+}
+async function loadEvents(){
+  const{data}=await sb.from("events").select("*").order("created",{ascending:false});events=data||[];
+  const{data:c}=await sb.from("checkins").select("event_id");counts={};(c||[]).forEach(x=>counts[x.event_id]=(counts[x.event_id]||0)+1);
+  if(!sel&&events[0])sel=events[0].id;
+  $("#evList").innerHTML=events.length?events.map(e=>`<div class="ev ${e.id===sel?"on":""}" data-ev="${e.id}"><div><b>${esc(e.name)}</b><div class="mut">${esc(e.date)} · ${counts[e.id]||0}/${members.length} có mặt</div></div><span class="tag ${e.open?"ok":""}">${e.open?"Đang mở":"Đã đóng"}</span></div>`).join(""):"Chưa có sự kiện nào.";
+  head();await loadChecks();
+}
+function head(){
+  const ev=events.find(e=>e.id===sel);qcode="";qleft=0;
+  $("#evHead").innerHTML=ev?`<div class="card"><h2>${esc(ev.name)}</h2><div class="mut">${esc(ev.date)} · <span id="cnt"></span></div>
+  <div class="row" style="margin:10px 0"><button data-act="toggle" class="p">${ev.open?"Đóng điểm danh":"Mở điểm danh"}</button><button data-act="csv">Xuất CSV</button></div>
+  ${ev.open?`<div style="text-align:center"><div id="qrbox"></div><div class="mut">Mã đổi sau <span id="cd"></span> giây. Hãy chiếu màn hình này tại sự kiện.</div></div>`:""}</div>`:"";
+}
+async function loadChecks(){
+  if(!sel)return $("#evTable").innerHTML="";
+  const{data}=await sb.from("checkins").select("msv,ts,manual").eq("event_id",sel);
+  checks=Object.fromEntries((data||[]).map(c=>[c.msv,c]));
+  if($("#cnt"))$("#cnt").textContent=Object.keys(checks).length+"/"+members.length+" có mặt";
+  $("#evTable").innerHTML=`<div class="card"><h2>Danh sách</h2><div class="tw"><table><tr><th>STT</th><th>MSV</th><th>Họ và tên</th><th>Giờ</th><th></th></tr>`+members.map(m=>{const g=checks[m.msv];return `<tr><td>${m.stt}</td><td>${m.msv}</td><td>${esc(m.name)}</td><td>${g?fmt(g.ts)+(g.manual?" (tay)":""):`<span class="mut">—</span>`}</td><td><button class="s" data-act="${g?"unmark":"mark"}" data-id="${m.msv}">${g?"Bỏ":"Điểm danh tay"}</button></td></tr>`}).join("")+`</table></div></div>`;
+}
+async function tick(){
+  const ev=events.find(e=>e.id===sel);if(!ev||!ev.open||!$("#qrbox"))return;
+  qleft--;if($("#cd"))$("#cd").textContent=Math.max(qleft,0);
+  if(qleft<=0&&!busy){busy=true;const{data}=await sb.rpc("admin_code",{ev:sel});busy=false;
+    if(data){qleft=data.left;if(data.code!==qcode&&$("#qrbox")){qcode=data.code;$("#qrbox").innerHTML="";new QRCode($("#qrbox"),{text:location.origin+location.pathname+"?e="+sel+"&c="+qcode,width:220,height:220})}}}
+}
+document.addEventListener("click",async e=>{
+  const t=e.target.closest("button,.ev");if(!t)return;
+  if(t.id==="n_add"){
+    const name=$("#n_name").value.trim(),date=$("#n_date").value;
+    if(!name||!date)return $("#n_msg").textContent="Cần nhập tên và ngày.";
+    const{data,error}=await sb.from("events").insert({name,date}).select().single();
+    if(error)return $("#n_msg").textContent="Lỗi: "+error.message;
+    sel=data.id;$("#n_name").value="";$("#n_msg").textContent="Đã tạo ✓";return loadEvents()}
+  if(t.dataset.ev){sel=t.dataset.ev;return loadEvents()}
+  const ev=events.find(x=>x.id===sel),a=t.dataset.act;if(!ev)return;
+  if(a==="toggle"){await sb.from("events").update({open:!ev.open}).eq("id",ev.id);return loadEvents()}
+  if(a==="mark"){await sb.from("checkins").insert({event_id:ev.id,msv:t.dataset.id,manual:true});return loadChecks()}
+  if(a==="unmark"){await sb.from("checkins").delete().eq("event_id",ev.id).eq("msv",t.dataset.id);return loadChecks()}
+  if(a==="csv"){
+    const rows=[["STT","MSV","Họ và tên","Trạng thái","Giờ"]].concat(members.map(m=>{const g=checks[m.msv];return[m.stt,m.msv,m.name,g?"Có mặt":"Vắng",g?new Date(g.ts).toLocaleString("vi-VN"):""]}));
+    const csv="\ufeff"+rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\n");
+    const l=document.createElement("a");l.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));l.download="diem-danh-"+ev.date+".csv";l.click()}
+});
+init();
+</script></body></html>
