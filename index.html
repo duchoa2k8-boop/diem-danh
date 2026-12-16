@@ -51,8 +51,8 @@ td,th{padding:6px 8px;border-bottom:1px solid var(--bd);text-align:left;white-sp
   <div id="ms_link" hidden>
    <p class="mut">Lần đầu: liên kết tài khoản Google này với MSV của bạn (chỉ làm một lần).</p>
    <label>Mã sinh viên (MSV)</label><input id="m_msv" inputmode="numeric" placeholder="VD: 2609002">
-   <label>Mã PIN (ban cán sự gửi riêng cho bạn)</label>
-   <div class="row"><input id="m_pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="6 số"><button id="m_link" class="p">Liên kết và điểm danh</button></div>
+   <label>Mật khẩu liên kết: ngày + tháng sinh của bạn (4 số, VD 13/08 → 1308)</label>
+   <div class="row"><input id="m_pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="VD: 1308"><button id="m_link" class="p">Liên kết và điểm danh</button></div>
   </div>
   <p id="m_msg" style="font-weight:600"></p>
   <p id="m_who" class="mut" hidden>Không phải bạn? <button class="s" id="m_out">Đăng xuất</button></p>
@@ -70,7 +70,7 @@ td,th{padding:6px 8px;border-bottom:1px solid var(--bd);text-align:left;white-sp
    <div id="evHead"></div><div id="evTable"></div>
  </div>
  <div id="tab_mem" hidden>
- <div class="card"><h2>Mã PIN đoàn viên</h2><p class="mut">Mỗi bạn có một mã PIN riêng, chỉ dùng MỘT LẦN để liên kết tài khoản Google với MSV. Tải danh sách rồi gửi riêng từng người, không đăng vào nhóm chung.</p><button id="pinCsv">Tải danh sách PIN (CSV)</button></div>
+ <div class="card"><h2>Mã PIN đoàn viên</h2><p class="mut">Mật khẩu liên kết của mỗi bạn là ngày + tháng sinh (4 số), chỉ dùng MỘT LẦN để liên kết tài khoản Google với MSV.</p><button id="pinCsv">Tải danh sách PIN (CSV)</button></div>
  <div class="card"><h2>Tài khoản đoàn viên <span class="mut" id="acc_sum"></span></h2><input id="acc_q" placeholder="Tìm theo tên hoặc MSV…" style="margin:4px 0 8px"><div class="tw" style="max-height:65vh;overflow:auto"><table id="accT" class="cmp"></table></div></div>
  </div>
 </section>
