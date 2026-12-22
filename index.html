@@ -88,7 +88,7 @@ const ADMIN_HTML=`<nav class="tabs" id="tabs"><button data-tab="ev" class="on">�
    <div id="evHead"></div><div id="evTable"></div>
  </div>
  <div id="tab_mem" hidden>
- <div class="card"><h2>Mã PIN đoàn viên</h2><p class="mut">Mật khẩu liên kết của mỗi bạn là ngày + tháng sinh (4 số), chỉ dùng MỘT LẦN để liên kết tài khoản Google với MSV.</p><button id="pinCsv">Tải danh sách PIN (CSV)</button></div>
+ <div class="card"><h2>Mã PIN đoàn viên</h2><p class="mut">Mật khẩu liên kết của mỗi bạn là ngày + tháng sinh (4 số), chỉ dùng MỘT LẦN để liên kết tài khoản Google với MSV.</p><button id="pinCsv">📊 Tải danh sách mật khẩu (Excel)</button></div>
  <div class="card"><h2>Tài khoản đoàn viên <span class="mut" id="acc_sum"></span></h2><input id="acc_q" placeholder="Tìm theo tên hoặc MSV…" style="margin:4px 0 8px"><div class="tw" style="max-height:65vh;overflow:auto"><table id="accT" class="cmp"></table></div></div>
  </div>`;
 const LOGIN_HTML=`<div class="card"><h2>Đăng nhập quản trị</h2>
@@ -213,6 +213,52 @@ function renderMatch(r){
     (r.miss.length?`<p class="bad"><b>✗ Không tìm thấy ${r.miss.length} dòng:</b> ${r.miss.map(esc).join("; ")}</p>`:"");
   updCnt();
 }
+let EXJS=null;
+function loadEx(){return EXJS||(EXJS=new Promise((ok,no)=>{if(window.ExcelJS)return ok();const x=document.createElement("script");x.src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js";x.onload=ok;x.onerror=()=>{EXJS=null;no(new Error("không tải được thư viện Excel, hãy kiểm tra mạng"))};document.head.appendChild(x)}))}
+async function saveWb(wb,name){const buf=await wb.xlsx.writeBuffer(),a=document.createElement("a");a.href=URL.createObjectURL(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+const vnTs=t=>new Date(t).toLocaleString("vi-VN",{timeZone:"Asia/Ho_Chi_Minh",hour12:false,hour:"2-digit",minute:"2-digit",second:"2-digit",day:"2-digit",month:"2-digit",year:"numeric"});
+const slug=s=>norm(s).replace(/\s+/g,"-").slice(0,40)||"su-kien";
+const THIN={style:"thin",color:{argb:"FF8A94A6"}},BORD={top:THIN,left:THIN,bottom:THIN,right:THIN};
+function xHead(ws,cols,title,sub){
+  ws.columns=cols.map(w=>({width:w}));
+  const last=String.fromCharCode(64+cols.length);
+  ws.mergeCells("A1:"+last+"1");const t=ws.getCell("A1");t.value=title;t.font={bold:true,size:16,color:{argb:"FF0A4A96"}};t.alignment={horizontal:"center",vertical:"middle"};ws.getRow(1).height=28;
+  ws.mergeCells("A2:"+last+"2");const u=ws.getCell("A2");u.value=sub;u.font={italic:true,color:{argb:"FF555555"}};u.alignment={horizontal:"center"};
+  return last;
+}
+function xTable(ws,r0,heads,rows,center,after){
+  const hr=ws.getRow(r0);heads.forEach((h,i)=>{const c=hr.getCell(i+1);c.value=h;c.font={bold:true,color:{argb:"FFFFFFFF"}};c.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FF0A4A96"}};c.alignment={horizontal:"center",vertical:"middle",wrapText:true};c.border=BORD});hr.height=26;
+  rows.forEach((r,j)=>{const row=ws.getRow(r0+1+j);r.forEach((v,i)=>{const c=row.getCell(i+1);c.value=v;c.border=BORD;c.alignment={horizontal:center.includes(i)?"center":"left",vertical:"middle"};if(after)after(c,i,r)})});
+  ws.autoFilter={from:{row:r0,column:1},to:{row:r0,column:heads.length}};
+  ws.pageSetup={paperSize:9,orientation:"portrait",fitToPage:true,fitToWidth:1,fitToHeight:0,printTitlesRow:r0+":"+r0};
+}
+async function exportEvent(ev){
+  await loadEx();
+  const list=evMembers(ev),wb=new ExcelJS.Workbook();wb.creator="Điểm danh đoàn viên";wb.created=new Date();
+  const ws=wb.addWorksheet("Điểm danh");
+  const last=xHead(ws,[7,13,32,14,22,17],"BẢNG ĐIỂM DANH","Chi đoàn K15CNTT2 - Học viện Thanh thiếu niên Việt Nam");
+  const present=list.filter(m=>checks[m.msv]).length;
+  const info=[["Sự kiện",ev.name],["Thời gian bắt đầu",ev.starts_at?vnT(ev.starts_at):ev.date],["Đối tượng",ev.restricted?"Danh sách riêng ("+list.length+" người)":"Cả lớp ("+list.length+" người)"],["Trạng thái",stText(ev)],["Kết quả","Có mặt "+present+" / "+list.length+"  ·  Vắng "+(list.length-present)],["Xuất lúc",vnTs(Date.now())]];
+  info.forEach((p,i)=>{const r=4+i;ws.mergeCells("A"+r+":B"+r);ws.mergeCells("C"+r+":"+last+r);
+    const a=ws.getCell("A"+r);a.value=p[0];a.font={bold:true};const c=ws.getCell("C"+r);c.value=p[1];c.alignment={horizontal:"left"}});
+  const R0=4+info.length+1;
+  const rows=list.map((m,i)=>{const g=checks[m.msv];return[i+1,m.msv,m.name,g?"Có mặt":"Vắng",g?vnTs(g.ts):"",g?(g.manual?"Điểm danh tay":"Quét QR"):""]});
+  xTable(ws,R0,["STT","MSV","Họ và tên","Trạng thái","Giờ điểm danh","Hình thức"],rows,[0,1,3,4,5],(c,i,r)=>{
+    if(i===1)c.numFmt="@";
+    if(i===3)c.font={bold:true,color:{argb:r[3]==="Có mặt"?"FF16794C":"FFC0362C"}}});
+  const tr=R0+rows.length+1;ws.mergeCells("A"+tr+":D"+tr);
+  const tc=ws.getCell("A"+tr);tc.value="Tổng cộng: có mặt "+present+" / "+list.length;tc.font={bold:true};tc.alignment={horizontal:"right"};
+  ["A","B","C","D","E","F"].forEach(L=>ws.getCell(L+tr).border=BORD);
+  await saveWb(wb,"diem-danh-"+slug(ev.name)+"-"+ev.date+".xlsx");
+}
+async function exportPins(){
+  await loadEx();
+  const wb=new ExcelJS.Workbook(),ws=wb.addWorksheet("Mật khẩu liên kết");
+  xHead(ws,[7,13,32,18,34],"DANH SÁCH MẬT KHẨU LIÊN KẾT","Chỉ dùng một lần để liên kết tài khoản Google với MSV. Không đăng vào nhóm chung.");
+  const rows=members.map((m,i)=>[i+1,m.msv,m.name,m.pin||"",ACC[m.msv]?ACC[m.msv].o_email:"Chưa liên kết"]);
+  xTable(ws,4,["STT","MSV","Họ và tên","Mật khẩu liên kết","Tài khoản Google"],rows,[0,1,3],(c,i)=>{if(i===1||i===3)c.numFmt="@"});
+  await saveWb(wb,"mat-khau-lien-ket-doan-vien.xlsx");
+}
 const vnT=t=>new Date(t).toLocaleString("vi-VN",{timeZone:"Asia/Ho_Chi_Minh",day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit",hour12:false});
 const evWhen=e=>e.starts_at?vnT(e.starts_at):e.date;
 const stText=e=>e.ended?"Đã kết thúc":e.open?"Đang mở":"Tạm đóng";
@@ -227,7 +273,7 @@ async function loadEvents(){
 function head(){
   const ev=events.find(e=>e.id===sel);qcode="";qend=0;
   $("#evHead").innerHTML=ev?`<div class="card"><h2>${esc(ev.name)}</h2><div class="mut">${esc(evWhen(ev))} · <span class="tag ${ev.open?"ok":ev.ended?"bad":""}">${stText(ev)}</span> · <span id="cnt"></span></div>
-  <div class="row" style="margin:10px 0">${ev.ended?`<span class="tag bad">Đã dừng hẳn, không thể mở lại</span>`:`<button data-act="toggle" class="p">${ev.open?"⏸ Tạm đóng điểm danh":"▶ Mở điểm danh"}</button><button data-act="end" class="bad">⏹ Dừng hẳn</button>`}<button data-act="csv">Xuất CSV</button><button data-act="del" class="bad">Xóa sự kiện</button></div>${!ev.open&&!ev.ended&&ev.starts_at&&new Date(ev.starts_at)>new Date()?`<p class="mut">⏳ Chưa đến giờ bắt đầu, chỉ mở được điểm danh từ ${esc(vnT(ev.starts_at))}.</p>`:""}
+  <div class="row" style="margin:10px 0">${ev.ended?`<span class="tag bad">Đã dừng hẳn, không thể mở lại</span>`:`<button data-act="toggle" class="p">${ev.open?"⏸ Tạm đóng điểm danh":"▶ Mở điểm danh"}</button><button data-act="end" class="bad">⏹ Dừng hẳn</button>`}<button data-act="csv">📊 Xuất Excel</button><button data-act="del" class="bad">Xóa sự kiện</button></div>${!ev.open&&!ev.ended&&ev.starts_at&&new Date(ev.starts_at)>new Date()?`<p class="mut">⏳ Chưa đến giờ bắt đầu, chỉ mở được điểm danh từ ${esc(vnT(ev.starts_at))}.</p>`:""}
   ${ev.open?`<div style="text-align:center"><div id="qrbox"></div><div class="mut">Mã đổi sau <span id="cd"></span> giây. Hãy chiếu màn hình này tại sự kiện.</div></div>`:""}</div>`:"";
 }
 async function loadChecks(){
@@ -259,10 +305,7 @@ document.addEventListener("click",async e=>{
       if(e2){await sb.from("events").delete().eq("id",data.id);return $("#n_msg").textContent="Lỗi lưu danh sách: "+e2.message}}
     sel=data.id;$("#n_name").value="";$("#n_paste").value="";$("#n_res").innerHTML="";$("#n_cnt").textContent="";PICK=new Set();$("#n_msg").textContent="Đã tạo ✓";return loadEvents()}
   if(t.id==="n_match"){renderMatch(matchList($("#n_paste").value));return}
-  if(t.id==="pinCsv"){
-    const rows=[["MSV","Họ và tên","Mã PIN"]].concat(members.map(m=>[m.msv,m.name,m.pin||""]));
-    const csv="\ufeff"+rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\n");
-    const l=document.createElement("a");l.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));l.download="ma-pin-doan-vien.csv";l.click();return}
+  if(t.id==="pinCsv"){const old=t.textContent;t.disabled=true;t.textContent="Đang tạo file…";try{await exportPins()}catch(e){alert("Không xuất được file Excel: "+e.message)}t.disabled=false;t.textContent=old;return}
   if(t.dataset.act==="unlink"||t.dataset.act==="newpin"){
     const id=t.dataset.id,m=members.find(x=>x.msv===id);
     if(t.dataset.act==="unlink"){
@@ -282,10 +325,7 @@ document.addEventListener("click",async e=>{
   if(a==="del"){if(!confirm("Xóa sự kiện “"+ev.name+"” và toàn bộ lịch sử điểm danh của nó? Không thể khôi phục."))return;const{error}=await sb.from("events").delete().eq("id",ev.id);if(error)return alert("Lỗi: "+error.message);sel=null;return loadEvents()}
   if(a==="mark"){if(ev.ended)return alert("Sự kiện đã dừng hẳn, không thể thay đổi điểm danh.");if(ev.starts_at&&new Date(ev.starts_at)>new Date())return alert("Chưa đến giờ bắt đầu ("+vnT(ev.starts_at)+"). Chưa thể điểm danh.");const{error}=await sb.from("checkins").insert({event_id:ev.id,msv:t.dataset.id,manual:true});if(error)alert(error.message);return loadChecks()}
   if(a==="unmark"){if(ev.ended)return alert("Sự kiện đã dừng hẳn, không thể hủy điểm danh.");const{error}=await sb.from("checkins").delete().eq("event_id",ev.id).eq("msv",t.dataset.id);if(error)alert(error.message);return loadChecks()}
-  if(a==="csv"){
-    const rows=[["STT","MSV","Họ và tên","Trạng thái","Giờ"]].concat(evMembers(ev).map((m,i)=>{const g=checks[m.msv];return[i+1,m.msv,m.name,g?"Có mặt":"Vắng",g?new Date(g.ts).toLocaleString("vi-VN"):""]}));
-    const csv="\ufeff"+rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\n");
-    const l=document.createElement("a");l.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));l.download="diem-danh-"+ev.date+".csv";l.click()}
+  if(a==="csv"){const old=t.textContent;t.disabled=true;t.textContent="Đang tạo file…";try{await exportEvent(ev)}catch(e){alert("Không xuất được file Excel: "+e.message)}t.disabled=false;t.textContent=old;return}
 });
 let TH={mode:matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"};
 try{const t=JSON.parse(localStorage.getItem("dd_theme")||"{}");if(t.mode==="light"||t.mode==="dark")TH.mode=t.mode}catch(e){}
