@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi"><head><meta charset="utf-8"><title>Điểm danh Đoàn viên Chi đoàn K15CNTT2</title>
+<html lang="vi"><head><meta charset="utf-8"><title>Điểm danh đoàn viên</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{--bg:#f6f7f9;--fg:#1c2430;--mut:#667085;--card:rgba(255,255,255,.8);--ov:rgba(255,255,255,.12);--bd:#dde1e8;--ac:#0b6bcb;--acf:#fff;--ok:#16794c;--bad:#c0362c;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
@@ -234,9 +234,9 @@ async function loadChecks(){
   if(!sel)return $("#evTable").innerHTML="";
   const{data}=await sb.from("checkins").select("msv,ts,manual").eq("event_id",sel);
   checks=Object.fromEntries((data||[]).map(c=>[c.msv,c]));
-  const evx=events.find(e=>e.id===sel),list=evx?evMembers(evx):members;
+  const evx=events.find(e=>e.id===sel),list=evx?evMembers(evx):members,early=!!(evx&&evx.starts_at&&new Date(evx.starts_at)>new Date());
   if($("#cnt"))$("#cnt").textContent=Object.keys(checks).length+"/"+list.length+" có mặt";
-  $("#evTable").innerHTML=`<div class="card"><h2>Danh sách</h2><div class="tw"><table><tr><th>STT</th><th>MSV</th><th>Họ và tên</th><th>Giờ</th><th></th></tr>`+list.map((m,i)=>{const g=checks[m.msv];return `<tr><td>${i+1}</td><td>${m.msv}</td><td>${esc(m.name)}</td><td>${g?fmt(g.ts)+(g.manual?" (tay)":""):`<span class="mut">—</span>`}</td><td><button class="s" data-act="${g?"unmark":"mark"}" data-id="${m.msv}">${g?"Bỏ":"Điểm danh tay"}</button></td></tr>`}).join("")+`</table></div></div>`;
+  $("#evTable").innerHTML=`<div class="card"><h2>Danh sách</h2><div class="tw"><table><tr><th>STT</th><th>MSV</th><th>Họ và tên</th><th>Giờ</th><th></th></tr>`+list.map((m,i)=>{const g=checks[m.msv];return `<tr><td>${i+1}</td><td>${m.msv}</td><td>${esc(m.name)}</td><td>${g?fmt(g.ts)+(g.manual?" (tay)":""):`<span class="mut">—</span>`}</td><td><button class="s" data-act="${g?"unmark":"mark"}" data-id="${m.msv}"${!g&&early?` disabled title="Chưa đến giờ bắt đầu"`:""}>${g?"Bỏ":"Điểm danh tay"}</button></td></tr>`}).join("")+`</table></div></div>`;
 }
 async function tick(){
   const ev=events.find(e=>e.id===sel);if(!ev||!ev.open||!$("#qrbox"))return;
@@ -280,7 +280,7 @@ document.addEventListener("click",async e=>{
   if(a==="toggle"){if(!ev.open&&ev.starts_at&&new Date(ev.starts_at)>new Date())return alert("Chưa đến giờ bắt đầu ("+vnT(ev.starts_at)+"). Chưa thể mở điểm danh.");const{error}=await sb.from("events").update({open:!ev.open}).eq("id",ev.id);if(error)alert(error.message);return loadEvents()}
   if(a==="end"){if(!confirm("Dừng hẳn điểm danh “"+ev.name+"”?\nSau khi dừng hẳn sẽ KHÔNG THỂ mở lại."))return;const{error}=await sb.from("events").update({ended:true,open:false}).eq("id",ev.id);if(error)alert(error.message);return loadEvents()}
   if(a==="del"){if(!confirm("Xóa sự kiện “"+ev.name+"” và toàn bộ lịch sử điểm danh của nó? Không thể khôi phục."))return;const{error}=await sb.from("events").delete().eq("id",ev.id);if(error)return alert("Lỗi: "+error.message);sel=null;return loadEvents()}
-  if(a==="mark"){await sb.from("checkins").insert({event_id:ev.id,msv:t.dataset.id,manual:true});return loadChecks()}
+  if(a==="mark"){if(ev.starts_at&&new Date(ev.starts_at)>new Date())return alert("Chưa đến giờ bắt đầu ("+vnT(ev.starts_at)+"). Chưa thể điểm danh.");const{error}=await sb.from("checkins").insert({event_id:ev.id,msv:t.dataset.id,manual:true});if(error)alert(error.message);return loadChecks()}
   if(a==="unmark"){await sb.from("checkins").delete().eq("event_id",ev.id).eq("msv",t.dataset.id);return loadChecks()}
   if(a==="csv"){
     const rows=[["STT","MSV","Họ và tên","Trạng thái","Giờ"]].concat(evMembers(ev).map((m,i)=>{const g=checks[m.msv];return[i+1,m.msv,m.name,g?"Có mặt":"Vắng",g?new Date(g.ts).toLocaleString("vi-VN"):""]}));
